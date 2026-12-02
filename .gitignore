@@ -5,6 +5,7 @@ node_modules/
 *.zip
 dist/
 portable-build/
+佣金大师-便携版/
 
 # 运行时抓包数据与截图（接口结论已整理进 markdown）
 runs/
