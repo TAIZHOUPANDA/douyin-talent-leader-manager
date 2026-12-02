@@ -1,0 +1,17 @@
+{
+  "name": "2026-12-02-13-35-09",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2"
+  }
+}

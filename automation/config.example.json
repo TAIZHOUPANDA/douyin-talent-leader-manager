@@ -1,0 +1,12 @@
+{
+  "cdpUrl": "http://127.0.0.1:9222",
+  "baseUrl": "https://fxg.jinritemai.com",
+  "productId": "369602057492798689",
+  "talentUids": [
+    "1670296665574413"
+  ],
+  "dailyCommission": 5,
+  "campaignCommission": 5,
+  "headless": false,
+  "slowMo": 120
+}

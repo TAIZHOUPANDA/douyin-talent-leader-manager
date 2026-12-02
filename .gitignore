@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# 大型产物 / 打包产物
+*.zip
+dist/
+portable-build/
+
+# 运行时抓包数据与截图（接口结论已整理进 markdown）
+runs/
+*.log
+
+# 本地配置（含真实账号数据）
+automation/config.json
+
+# 工具内部数据
+.workbuddy/
+
+# 系统文件
+.DS_Store
+Thumbs.db
