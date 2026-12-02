@@ -21,10 +21,11 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "index.html",
       "renderer.js",
       "style.css",
-      "icon.ico"
+      "使用说明.md"
     ]
   },
   "devDependencies": {

@@ -4,104 +4,132 @@
 
 ## 0. 一句话现状
 
-**达人定向佣金功能已完整跑通并封装成 Windows 桌面程序（Electron）**；
-**团长报团后台接口已抓包并真实报名验证成功**（活动「优聚品严选-草莓蛋糕」3901965），接口文档见 `automation/团长报团-接口抓包结果.md`，桌面程序模块待开发。
+**达人定向佣金和团长报团均已真实提交验证成功，并已整合进 Windows Electron 便携桌面程序。** 最新界面已改为单页统一参数 + 商品标签切换；达人 UID 和活动码每次填写，不进入持久化预设。
+
+本次已完成源码语法检查、DOM 引用检查和便携包重新组装；未对最新界面重复执行真实业务提交，避免产生额外佣金/报名数据。
 
 ---
 
 ## 1. 项目目标
 
-做一个工具，自动化抖店（jinritemai.com）精选联盟的两块业务：
+做一个 Windows 双击即用的桌面工具，自动化抖店精选联盟业务：
 
-1. **达人定向佣金**（已完成）：给商品设置指定达人的佣金策略，含日常佣金 + 投放期佣金。
-2. **团长报团**（接口已通，程序待开发）：商家报名团长活动，接口已抓包并真实报名验证成功，详见 `automation/团长报团-接口抓包结果.md`。
+1. **达人定向佣金**：选择商品和达人，设置日常佣金 + 投放期佣金。
+2. **团长报团**：输入活动码加载活动商品，设置佣金、服务费、报名结束日期和保护期并报名。
+3. **统一预设**：两个功能共用可复用参数，减少重复填写。
 
-用户是非技术人员，最终交付物要求：**Windows 上双击即可运行的独立程序**，不要命令行、不要网页部署。
+用户是非技术人员，最终交付物要求：Windows 独立程序，不要命令行和网页部署。
 
 ---
 
 ## 2. 仓库结构
 
-```
+```text
 .
-├── HANDOFF.md                  ← 本文档（接手必读）
-├── automation/                 ← 阶段一：Playwright 探索脚本 + 抓包资料
-│   ├── README.md               ← 脚本使用说明
-│   ├── config.example.json     ← 配置样例（商品ID、达人UID、佣金）
-│   ├── 接口抓包结果.md          ← ★ 核心：达人定向佣金后台 POST 接口文档
-│   ├── 团长报团-接口抓包结果.md  ← ★ 团长报团后台接口文档（2026-12-02 新增）
-│   ├── 双击我打开浏览器.bat      ← 以调试端口启动 Chrome，供脚本连接
+├── HANDOFF.md                    ← 本文档（接手必读）
+├── README.md
+├── automation/                   ← Playwright 探索脚本 + 抓包资料
+│   ├── README.md
+│   ├── config.example.json
+│   ├── 接口抓包结果.md            ← 达人定向佣金接口
+│   ├── 团长报团-接口抓包结果.md    ← 团长报团接口
+│   ├── 双击我打开浏览器.bat
+│   ├── goods-output/             ← 商品采集样例
 │   └── src/
-│       ├── main.js             ← 入口：--probe 探测 / --submit 真提交
-│       ├── flow.js             ← 完整流程编排
-│       ├── locators.js         ← 元素定位（多候选文案匹配）
-│       ├── capture.js          ← POST 抓包监听（敏感 header 已脱敏）
-│       ├── probe.js            ← 页面元素 dump
-│       ├── goods.js            ← 商品抓取逻辑
-│       └── grab-goods.js       ← 商品清单抓取入口
-├── desktop-app/                ← 阶段二：Electron 桌面程序源码
-│   ├── main.js                 ← ★ 主进程：登录态 + 接口直连 + IPC
-│   ├── preload.js              ← 暴露 IPC API 给渲染进程
-│   ├── index.html              ← 界面结构
-│   ├── style.css               ← 样式
-│   ├── renderer.js             ← 渲染进程逻辑
-│   ├── package.json            ← 依赖与打包配置
-│   └── 使用说明.md             ← 面向终端用户的使用说明
-└── goods-output/goods.json     ← 商品清单样例（5 件商品，主图+标题+ID）
+│       ├── main.js               ← --probe / --submit 入口
+│       ├── flow.js
+│       ├── locators.js
+│       ├── capture.js
+│       ├── probe.js
+│       ├── goods.js
+│       └── grab-goods.js
+├── desktop-app/                  ← Electron 桌面程序源码
+│   ├── main.js                   ← 主进程：登录态、接口、IPC、预设持久化
+│   ├── preload.js                ← 安全暴露 IPC API
+│   ├── index.html
+│   ├── style.css
+│   ├── renderer.js
+│   ├── package.json
+│   └── 使用说明.md
+├── portable-build/               ← 本机便携运行目录（不入库）
+└── 佣金大师-便携版.zip            ← 最终便携包（不入库）
 ```
 
-**注意**：250MB 的 `佣金大师-便携版.zip`、`node_modules/`、`runs/`（抓包运行时数据）**不入库**，通过 .gitignore 排除。
+`.gitignore` 排除依赖、便携目录、ZIP、运行时抓包数据和本地账号配置。不要提交 `goods-config.json`、Cookie、token 或真实登录数据。
 
 ---
 
-## 3. 关键技术结论（踩坑得来，务必遵守）
+## 3. 关键技术结论
 
-### 3.1 登录态方案：不碰 Cookie，复用浏览器会话
+### 3.1 登录态：复用浏览器会话，不碰 Cookie
 
-- 前期用 Playwright 通过 CDP 连接用户已登录的 Chrome（`双击我打开浏览器.bat` 以 `--remote-debugging-port=9222` 启动）。
-- 登录态**始终留在浏览器/程序内**，不导出 Cookie、不进对话、不落盘明文。
-- 用户最初说"获取 CK"，已明确告知不要把 Cookie 贴出来。
+- automation 阶段使用 Playwright 通过 CDP 连接已登录 Chrome。
+- Electron 阶段使用隐藏 `BrowserWindow` 保持登录态。
+- 所有接口请求都在已登录页面上下文执行 `fetch()`，Cookie 和 `x-secsdk-csrf-token` 由浏览器自动携带。
+- 抖店主站为 `fxg.jinritemai.com`，团长活动接口位于 `buyin.jinritemai.com`，两者均检查为有效登录状态。
+- 不使用纯 Node HTTP 客户端直连：风控 token 与登录态绑定且会刷新。
 
-### 3.2 接口直连可行（最终采用）
+### 3.2 商品 ID
 
-关键验证：**在已登录的页面上下文里直接 `fetch()` 调接口，能成功**，无需模拟点击、无需手动拼 csrf token。
+- 商品管理页 `/ffa/g/list` 中的真实商品 ID 为 19 位长 ID。
+- 不要使用搜索页里的短 ID。
+- 团长报名同时需要 `product_id` 和活动商品列表返回的 `product_promotion_id`，两者不能混用。
 
-```js
-// 在 BrowserWindow 的 webContents 里执行
-await win.webContents.executeJavaScript(`
-  fetch('/doudian_pc/pc/api/strategy/check/user', {...}).then(r => r.json())
-`)
-```
+### 3.3 Electron 便携打包
 
-因此 `desktop-app/main.js` 采用：内嵌一个隐藏的 `workWindow` 保持登录态，所有接口都在这个窗口的页面上下文里用 `fetch` 发出。这样 Cookie / `x-secsdk-csrf-token` 都由浏览器自动带上。
-
-> ⚠️ 不要尝试用纯 Node `axios`/`http` 直连接口：请求头里有字节风控 token（`x-secsdk-csrf-token`）、URL 上有 `__token`，与登录态绑定且会刷新，纯 HTTP 客户端很难稳定复现。
-
-### 3.3 商品 ID 的坑
-
-- 用户曾给出短 ID `72685345493`，**搜不到**。
-- 商品管理页（`/ffa/g/list`）里的真实商品 ID 都是 **19 位长 ID**（如 `3809262574302789689`）。
-- 已实现从商品管理页抓取 主图 + 标题 + 商品ID，输出 `goods-output/goods.json`。
-- 建议流程：先从商品清单选商品，再用其 ID 提交，避免选错。
-
-### 3.4 Electron 打包
-
-- `electron-builder` 打 NSIS 安装版在本环境**失败**（下载 Electron 45.6.0 超时 600s）。
-- 最终采用**手动组装绿色便携版**：把程序代码放进 `electron dist/resources/app/`，双击 `electron.exe` 即运行。已实测可用。
-- 启动需 unset 环境变量 `ELECTRON_RUN_AS_NODE`，否则 Electron 以普通 Node 模式运行、无 GUI。
-- 沙箱环境需 `--disable-gpu --no-sandbox`（代码里已加 `app.disableHardwareAcceleration()`）。
-- `main.js` 里的 `loadFile` 必须用 `path.join(__dirname, 'index.html')`，否则打包后找不到界面文件。
+- 本机采用手动组装：程序源码放入 `portable-build/resources/app/`，入口为 `佣金大师.exe`。
+- 启动脚本使用 `--disable-gpu --no-sandbox`。
+- 沙箱环境需清除 `ELECTRON_RUN_AS_NODE`。
+- `package.json` 的实际 Electron 版本不是便携包运行时版本；便携包沿用已验证的本地 Electron v24.23.0。
+- 若重新打包，必须包含 `preload.js`，否则渲染进程拿不到 `window.api`。
 
 ---
 
-## 4. 核心接口（详见 automation/接口抓包结果.md）
+## 4. 数据模型与预设规则（最新需求）
 
-| 接口 | 路径 | 作用 |
-|---|---|---|
-| 达人识别 | `POST /doudian_pc/pc/api/strategy/check/user` | 校验达人 UID 有效性/电商权限 |
-| 创建策略 | `POST /doudian_pc/pc/api/strategy/create` | ★ 最终提交，带商品/达人/双佣金 |
+### 持久化预设
 
-创建策略请求体骨架：
+保存在程序目录 `goods-config.json` 的 `preset` 字段：
+
+```json
+{
+  "daily": 5,
+  "campaign": 5,
+  "serviceRate": 0,
+  "adServiceRate": 0,
+  "endDate": "2027-12-02",
+  "protectMonths": 0
+}
+```
+
+### 本次任务数据，不持久化
+
+- 达人 UID：支持多个，逗号、换行或空格分隔，纯数字 5–25 位。
+- 团长活动码：纯数字，每次输入。
+
+主进程 `sanitizePreset()` 和渲染层 `PRESET_FIELDS` 使用同一白名单。即使旧配置、导入文件或 IPC 参数中混入 `talentUids` / `leaderCode`，也不会保存或导出。
+
+活动码变化时立即清空旧活动商品和勾选状态；提交前还会再次校验当前活动码与已加载活动一致。
+
+---
+
+## 5. 桌面程序与 IPC
+
+| IPC | 作用 |
+|---|---|
+| `login` / `hide-login` / `check-login` | 登录窗口与登录态 |
+| `grab-goods` | 抓取店铺商品主图、标题、长商品 ID |
+| `recognize(uid, productId)` | 校验达人 UID |
+| `submit(payload)` | 提交达人定向佣金 |
+| `leader-fetch(activityCode)` | 加载团长活动详情和商品 |
+| `leader-apply(payload)` | 提交单商品团长报名 |
+| `load-preset` / `save-preset` | 读取/保存白名单预设 |
+| `export-preset` / `import-preset` | 导出/导入预设 |
+| `log` | 主进程日志推送到界面 |
+
+### 达人定向核心请求
+
+`POST /doudian_pc/pc/api/strategy/create`
 
 ```json
 {
@@ -118,65 +146,55 @@ await win.webContents.executeJavaScript(`
 }
 ```
 
-- `cos_ratio` = 日常佣金，`ladder_cos_ratio` = 投放期佣金，整数百分比。
-- `cos_ratio_type: 3` = 双佣金类型。
-- `end_time: 3000-01-01 00:00:00` = 长期有效。
-- 成功返回：`{"st":0,"code":0,"data":{"succ_strategy_count":1,...}}`
+`cos_ratio` 为日常佣金，`ladder_cos_ratio` 为投放期佣金，`cos_ratio_type: 3` 为双佣金。
+
+### 团长报名核心请求
+
+`POST /ecom/captain/shop/activity/apply`
+
+```json
+{
+  "cos_type": 1,
+  "commission_rate": 10,
+  "service_rate": 0,
+  "ad_commission_rate": 10,
+  "ad_service_rate": 0,
+  "promotion_end_time": "2027-11-30",
+  "exclusive_duration": 0,
+  "use_binded_phone": true,
+  "activity_id": "<活动码>",
+  "product_promotion_id": "<活动商品推广ID>",
+  "product_id": "<商品ID>",
+  "exclusive_status": 1
+}
+```
 
 ---
 
-## 5. 已完成功能清单（桌面程序）
+## 6. 已验证结果
 
-`desktop-app/` 通过 IPC 暴露 5 个能力：
+- 达人 UID `1670895965576413`（美好生活）真实识别并提交成功。
+- 团长活动 `3901965` 的商品 `3837629100516835791` 真实报名成功，状态为待审核。
+- 多商品、多 UID 和活动商品加载已实现；批量提交按单商品逐条调用已抓包接口。
+- 最新源码通过 `node --check`，渲染层引用的 26 个 DOM 元素均存在。
 
-| IPC | 作用 |
-|---|---|
-| `login` | 显示登录窗口 |
-| `check-login` | 检查登录态 |
-| `grab-goods` | 抓取商品清单（主图+标题+ID） |
-| `recognize(uid, productId)` | 识别达人 |
-| `submit(payload)` | 提交佣金策略 |
-
-界面：登录状态、带图商品勾选、达人 UID 输入、日常/投放期佣金输入、识别/提交按钮、日志区。
-
-**验证情况**：达人 UID `1670895965576413`（美好生活）已真实识别成功并提交成功，佣金 5%/5%。
+真实提交有业务副作用，后续修改优先做静态检查和单商品验证。
 
 ---
 
-## 6. 待办 / 下一步
+## 7. 后续可优化项
 
-### 6.1 团长报团（主线待办）
-
-**已完成**：操作流程走通 + 后台接口抓包 + 真实报名验证（活动 3901965，商品 3837629100516835791 报名成功进入待审核）。接口文档见 `automation/团长报团-接口抓包结果.md`。
-
-**待开发**：
-
-- [ ] 把报名接口 `POST /ecom/captain/shop/activity/apply` 封装进桌面程序 IPC
-- [ ] 界面加"团长报团"标签页：活动码输入 → 拉取活动详情/商品列表 → 勾选商品 → 填双佣金/结束时间/保护期 → 报名
-- [ ] `product_promotion_id` 需从商品列表接口响应或 DOM 中提取（抓包样本见文档）
-- [ ] 报名前二次确认（活动要求可能写"团长勿报"，避免误操作）
-- [ ] 批量报名接口与单商品报名的差异待验证（本次抓的是单商品）
-
-### 6.2 达人定向可优化项
-
-- [ ] 批量提交：目前单商品单策略，可扩展多商品/多达人
-- [ ] 策略管理：查看/修改/删除已创建的策略（删除接口尚未抓包）
-- [ ] 提交前二次确认弹窗（当前点提交即生效）
-- [ ] 登录态持久化验证（Electron 默认保留 session，需长期观察）
+- [ ] 登录态跨版本/长期使用观察。
+- [ ] 活动商品列表分页（当前请求 `page_size=100`）。
+- [ ] 提交失败后的断点续跑和结果导出。
+- [ ] 查看、修改、删除已有达人策略（删除接口尚未抓包）。
+- [ ] 团长活动状态刷新与已报名过滤。
+- [ ] 用 electron-builder 构建正式安装包（当前交付为便携包）。
 
 ---
 
-## 7. 给用户的重要提醒（延续到交接）
+## 8. 工作目录
 
-- 提交是**真实生效**操作，务必核对商品和佣金数值。
-- 批量操作可能触发平台风控，建议先单条测试。
-- 任何情况下都不要把 Cookie / token 贴到对话或代码里。
+`C:/Users/Administrator/WorkBuddy/2026-12-02-13-35-09/`
 
----
-
-## 8. 环境与版本
-
-- Node.js + `playwright-core`（automation 用）
-- Electron v24.23.0（便携版实际使用；package.json 里的 45.6.0 是打包尝试残留，可无视或统一）
-- 工作目录：`C:/Users/Administrator/WorkBuddy/2026-12-02-13-35-09/`
-- 原始抓包数据因体积较大未入库，接口详情已完整整理进 `automation/接口抓包结果.md`
+仓库：`https://github.com/TAIZHOUPANDA/douyin-talent-leader-manager`
